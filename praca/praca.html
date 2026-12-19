@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="" xml:lang="">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>Pr��ca</title>
+  <style>
+    code{white-space: pre-wrap;}
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: min(4vw, 1.5em);}
+    div.column{flex: auto; overflow-x: auto;}
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+  </style>
+  <link rel="stylesheet" href="styl.css" />
+</head>
+<body>
+<h1 id="názov-práce">[Názov práce]</h1>
+<p>[Meno Priezvisko] · [Predmet] · [Fakulta, univerzita] · 2026</p>
+<h2 id="abstrakt">Abstrakt</h2>
+<p><em>[doplniť na konci: cieľ, dáta, metódy, hlavné výsledky, záver –
+150 až 250 slov]</em></p>
+<h2 id="úvod">Úvod</h2>
+<p>Alzheimerova choroba (AD) a frontotemporálna demencia (FTD) patria
+medzi najčastejšie príčiny demencie. V klinickej praxi sa ťažko
+rozlišujú, pretože sa prekrývajú ich príznaky aj postihnuté oblasti
+mozgu. Pri diagnostike pomáha magnetická rezonancia, PET alebo
+vyšetrenie mozgovomiechového moku. Tieto metódy sú však drahé, menej
+dostupné a sčasti invazívne [1]. Elektroencefalografia (EEG) je naopak
+lacná, neinvazívna a bežne dostupná, a preto sa skúma ako možný zdroj
+ukazovateľov (biomarkerov) demencie.</p>
+<p>Pri výbere témy ma viedla zvedavosť, ako sa dá pracovať s dátami
+tohto typu. Jeden záznam EEG je tabuľka 19 elektród × stovky tisíc
+časových okamihov. Signály susedných elektród sú silno korelované a ľudí
+je oproti počtu možných premenných málo. Chcela som si vyskúšať, ako z
+takého signálu získať niekoľko zmysluplných čísel na človeka a čo sa s
+nimi dá ďalej robiť: raz pomocou klasickej viacrozmernej štatistiky a
+raz pomocou modelu neurónovej siete.</p>
+<p>Inšpiráciou bola práca Changa [1]. Ten na tom istom verejnom datasete
+analyzoval EEG mikrostavy, teda krátke úseky trvajúce niekoľko desiatok
+milisekúnd, počas ktorých má rozloženie potenciálu na hlave takmer stály
+tvar. Časové vlastnosti mikrostavov (trvanie, výskyt, pokrytie) v jeho
+štúdii odlíšili pacientov s demenciou od zdravých ľudí a súviseli so
+skóre MMSE. Pacientov s AD a FTD od seba však neodlíšili. Z jeho postupu
+vychádzam a nadväzujem naň v dvoch častiach:</p>
+<ul>
+<li><strong>Časť I – analýza viacrozmerných dát</strong> (kapitola 3). Z
+EEG každého človeka vypočítam parametre mikrostavov a výkon vo
+frekvenčných pásmach. Metódami viacrozmernej analýzy (PCA, faktorová
+analýza, zhluková analýza, Hotellingov test, lineárna diskriminačná
+funkcia, logistická regresia) potom skúmam, ktoré z nich odlišujú
+skupiny AD, FTD a CN.</li>
+<li><strong>Časť II – neurónové siete</strong> (kapitola 4).
+Naprogramujem Hopfieldovu sieť [2], model asociatívnej pamäte, a podľa
+Horna a kol. [3] na nej napodobním stratu synapsií pri Alzheimerovej
+chorobe. Ako vzory uložené v sieti použijem aj mapy mikrostavov z časti
+I.</li>
+</ul>
+<p>Kapitola 2 opisuje dataset a účastníkov, kapitoly 3 a 4 obe časti a
+kapitola 5 výsledky oboch častí spoločne diskutuje.</p>
+<h2 id="dáta">Dáta</h2>
+<h3 id="dataset">Dataset</h3>
+<p>Analyzovala som verejne dostupný dataset OpenNeuro ds004504 (verzia
+1.0.9, licencia CC0) [4, 5]. Obsahuje pokojové EEG so zatvorenými očami
+od 88 ľudí: 36 pacientov s Alzheimerovou chorobou (AD), 23 pacientov s
+frontotemporálnou demenciou (FTD) a 29 zdravých kontrol (CN). Záznamy
+vznikli na 2. neurologickej klinike nemocnice AHEPA v Solúne prístrojom
+Nihon Kohden EEG 2100. Použitých bolo 19 elektród rozmiestnených podľa
+systému 10–20 a vzorkovacia frekvencia 500 Hz. Ľudia počas záznamu
+sedeli so zatvorenými očami. Priemerná dĺžka záznamu bola 13,5 min v
+skupine AD, 12,0 min v skupine FTD a 13,8 min v skupine CN [4].</p>
+<p>Pracovala som s dátami, ktoré autori datasetu už vyčistili (priečinok
+<code>derivatives</code>). Ich predspracovanie zahŕňalo Butterworthov
+pásmový filter 0,5–45 Hz, referenciu na spojené ušné elektródy A1–A2,
+metódu Artifact Subspace Reconstruction (okno 0,5 s, prah 17 SD) a
+analýzu nezávislých komponentov. Komponenty, ktoré automatický
+klasifikátor ICLabel označil ako artefakty očí alebo čeľuste, boli
+odstránené [4].</p>
+<h3 id="účastníci">Účastníci</h3>
+<p><strong>Tabuľka 1.</strong> Charakteristika účastníkov podľa
+skupiny.</p>
+<table style="width:100%;">
+<colgroup>
+<col style="width: 16%" />
+<col style="width: 16%" />
+<col style="width: 16%" />
+<col style="width: 16%" />
+<col style="width: 16%" />
+<col style="width: 16%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;"></th>
+<th style="text-align: right;">CN</th>
+<th style="text-align: right;">AD</th>
+<th style="text-align: right;">FTD</th>
+<th style="text-align: left;">test</th>
+<th style="text-align: right;"><em>p</em></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">počet</td>
+<td style="text-align: right;">29</td>
+<td style="text-align: right;">36</td>
+<td style="text-align: right;">23</td>
+<td style="text-align: left;"></td>
+<td style="text-align: right;"></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">vek, roky</td>
+<td style="text-align: right;">67,9 ± 5,4</td>
+<td style="text-align: right;">66,4 ± 7,9</td>
+<td style="text-align: right;">63,7 ± 8,2</td>
+<td style="text-align: left;"><em>F</em>(2, 85) = 2,22</td>
+<td style="text-align: right;">0,115</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">vek, rozsah</td>
+<td style="text-align: right;">57–78</td>
+<td style="text-align: right;">49–79</td>
+<td style="text-align: right;">44–78</td>
+<td style="text-align: left;"></td>
+<td style="text-align: right;"></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">ženy, <em>n</em> (%)</td>
+<td style="text-align: right;">11 (37,9)</td>
+<td style="text-align: right;">24 (66,7)</td>
+<td style="text-align: right;">9 (39,1)</td>
+<td style="text-align: left;">χ²(2) = 6,78</td>
+<td style="text-align: right;">0,034</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">MMSE</td>
+<td style="text-align: right;">30,0 ± 0,0</td>
+<td style="text-align: right;">17,8 ± 4,5</td>
+<td style="text-align: right;">22,2 ± 2,6</td>
+<td style="text-align: left;"><em>U</em> = 160</td>
+<td style="text-align: right;">&lt; 0,001</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">MMSE, rozsah</td>
+<td style="text-align: right;">30–30</td>
+<td style="text-align: right;">4–23</td>
+<td style="text-align: right;">18–27</td>
+<td style="text-align: left;"></td>
+<td style="text-align: right;"></td>
+</tr>
+</tbody>
+</table>
+<p><em>Pozn.: Hodnoty sú priemer ± smerodajná odchýlka, ak nie je
+uvedené inak. MMSE – Mini-Mental State Examination (0–30 bodov, nižšie
+skóre znamená horší kognitívny stav). Testy: vek – jednofaktorová ANOVA;
+pohlavie – χ² test nezávislosti; MMSE – Mann–Whitneyho test AD vs. FTD
+(skupina CN má konštantné skóre 30).</em></p>
+<p>Skupiny sa nelíšili vekom (ANOVA <em>p</em> = 0,115; Kruskal–Wallisov
+test <em>p</em> = 0,205). Predpoklad normality veku bol splnený vo
+všetkých skupinách (Shapiro–Wilkov test, <em>p</em> &gt; 0,37). Líšili
+sa však zastúpením pohlaví (χ²(2) = 6,78; <em>p</em> = 0,034): v skupine
+AD bolo 67 % žien, v skupinách CN a FTD približne 38 %.</p>
+<p>Kognitívny stav som hodnotila podľa skóre MMSE (obrázok 1). Všetky
+zdravé kontroly dosiahli maximum 30 bodov. Skóre MMSE preto má v tejto
+skupine nulový rozptyl (strop) a korelácie s ním treba interpretovať
+opatrne. Pacienti s AD mali nižšie skóre ako pacienti s FTD (17,8
+vs. 22,2; <em>p</em> &lt; 0,001). Smerodajná odchýlka MMSE v skupine FTD
+vyšla 2,6, kým popis datasetu uvádza 8,22 [4]. Pri rozsahu 18–27 bodov
+nie je hodnota 8,22 možná, preto ide pravdepodobne o chybu v popise.</p>
+<p><img src="../figures/mmse_skupiny.png"
+alt="MMSE podľa skupiny" /></p>
+<p><strong>Obrázok 1.</strong> Skóre MMSE v jednotlivých skupinách. Body
+sú jednotliví ľudia, obdĺžnik ohraničuje medzikvartilové rozpätie a
+čiara v ňom je medián.</p>
+<blockquote>
+<p><strong>Dôsledok pre analýzu.</strong> Pretože sa skupiny líšia
+pohlavím, zaradím pohlavie a vek do modelov ako kovariáty, rovnako ako
+Chang [1].</p>
+</blockquote>
+<h2 id="časť-i-analýza-viacrozmerných-dát">Časť I – Analýza
+viacrozmerných dát</h2>
+<h3 id="metódy">Metódy</h3>
+<p><em>[doplniť]</em></p>
+<h3 id="výsledky">Výsledky</h3>
+<p><em>[doplniť]</em></p>
+<h2 id="časť-ii-neurónové-siete">Časť II – Neurónové siete</h2>
+<h3 id="metódy-1">Metódy</h3>
+<p><em>[doplniť]</em></p>
+<h3 id="výsledky-1">Výsledky</h3>
+<p><em>[doplniť]</em></p>
+<h2 id="diskusia-a-záver">Diskusia a záver</h2>
+<p><em>[doplniť]</em></p>
+<h2 id="literatúra">Literatúra</h2>
+<ol type="1">
+<li>Chang, J.-W. (2025). EEG microstate differences between Alzheimer’s
+disease, frontotemporal dementia, and healthy controls using 4 and 7
+clustering classes with a ratio approach. <em>Medicina</em>, 61(11),
+1917. <a
+href="https://doi.org/10.3390/medicina61111917">https://doi.org/10.3390/medicina61111917</a></li>
+<li>Hopfield, J. J. (1982). Neural networks and physical systems with
+emergent collective computational abilities. <em>Proceedings of the
+National Academy of Sciences</em>, 79(8), 2554–2558. <a
+href="https://doi.org/10.1073/pnas.79.8.2554">https://doi.org/10.1073/pnas.79.8.2554</a></li>
+<li>Horn, D., Ruppin, E., Usher, M., &amp; Herrmann, M. (1993). Neural
+network modeling of memory deterioration in Alzheimer’s disease.
+<em>Neural Computation</em>, 5(5), 736–749.</li>
+<li>Miltiadous, A., Tzimourta, K. D., Afrantou, T., Ioannidis, P.,
+Grigoriadis, N., Tsalikakis, D. G., Angelidis, P., Tsipouras, M. G.,
+Glavas, E., Giannakeas, N., &amp; Tzallas, A. T. (2023). A dataset of
+scalp EEG recordings of Alzheimer’s disease, frontotemporal dementia and
+healthy subjects from routine EEG. <em>Data</em>, 8(6), 95. <a
+href="https://doi.org/10.3390/data8060095">https://doi.org/10.3390/data8060095</a></li>
+<li>Miltiadous, A. a kol. (2026). <em>A dataset of EEG recordings from:
+Alzheimer’s disease, Frontotemporal dementia and Healthy subjects</em>
+(verzia 1.0.9; dataset). OpenNeuro. <a
+href="https://doi.org/10.18112/openneuro.ds004504.v1.0.9">https://doi.org/10.18112/openneuro.ds004504.v1.0.9</a></li>
+</ol>
+</body>
+</html>

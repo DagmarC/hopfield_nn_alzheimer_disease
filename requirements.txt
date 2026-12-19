@@ -1,0 +1,9 @@
+numpy
+scipy
+pandas
+matplotlib
+seaborn
+mne>=1.6
+pycrostates>=0.6
+statsmodels
+jupyterlab
